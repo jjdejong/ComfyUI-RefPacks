@@ -8,7 +8,7 @@
 > **jjdejong fork, branch `jjdejong-features`.** Install both packages from this branch to get the official RefPacks plus changes proposed upstream:
 >
 > - **Shared RefPacks:** pose and keyframe roles, per-image labels (Label RefPack Images) and a stored default role and alias are now merged upstream; this fork's branch follows upstream.
-> - **MiniMax H3 RefPacks (pull requests not merged yet):** soundscape and music sections, the MiniMax guide prompt structure with summary and continuation inputs, labels and keyframes in the compiled prompt, a conditioning cache, Compile H3 Prompt + Encode H3 Prompt (preview the prompt without running the text encoder), and pack aliases resolved in raw prompts.
+> - **MiniMax H3 RefPacks (pull requests not merged yet):** soundscape and music sections, the MiniMax guide prompt structure with summary and continuation inputs, labels and keyframes in the compiled prompt, a conditioning cache, and pack aliases resolved in raw prompts.
 >
 > Install both packages from the forks, on this branch, under these folder names (the H3 package looks for the shared one by name):
 >
