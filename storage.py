@@ -7,7 +7,7 @@ import tempfile
 from safetensors import safe_open
 from safetensors.torch import save_file
 
-from .core import FORMAT, VERSION, validate_pack, validate_references
+from .core import FORMAT, VERSION, empty_set, validate_pack, validate_references
 
 META_KEY = "bexplains_refpack"
 
@@ -32,7 +32,35 @@ def save_pack(pack, destination, overwrite=False):
     return _write_container(tensors, {META_KEY: json.dumps(manifest, ensure_ascii=False)}, destination, overwrite)
 
 
-def load_pack(source):
+def disabled_positions(filename, disabled_images):
+    if not disabled_images:
+        return set()
+    selection = json.loads(disabled_images)
+    if selection["filename"] != filename:
+        return set()
+    return set(selection["disabled"])
+
+
+def filter_images(value, disabled):
+    """Filter freshly read metadata using the viewer's one-based entry numbers."""
+    if not disabled:
+        return value
+    kept = []
+    offset = 0
+    for group in value.get("groups", [value]):
+        entries = group["entries"]
+        group["entries"] = [entry for i, entry in enumerate(entries, offset + 1)
+                            if entry["kind"] != "image" or i not in disabled]
+        offset += len(entries)
+        if group["entries"]:
+            kept.append(group)
+    if "groups" not in value:
+        return value if kept else None
+    value["groups"] = kept
+    return value if kept else empty_set()
+
+
+def load_pack(source, disabled=()):
     with safe_open(str(source), framework="pt", device="cpu") as f:
         raw = (f.metadata() or {}).get(META_KEY)
         if raw is None:
@@ -40,6 +68,8 @@ def load_pack(source):
         manifest = json.loads(raw)
         if manifest.get("format") != FORMAT or manifest.get("version") != VERSION:
             raise ValueError("Unsupported RefPack format or version.")
+        if filter_images(manifest, disabled) is None:
+            return None
         entries = []
         for record in manifest.get("entries", []):
             e = dict(record)
@@ -105,7 +135,7 @@ def save_references(references, destination, overwrite=False):
     return _write_container(tensors, {REFERENCES_META_KEY: json.dumps(manifest, ensure_ascii=False)}, destination, overwrite)
 
 
-def load_references(source):
+def load_references(source, disabled=()):
     with safe_open(str(source), framework="pt", device="cpu") as f:
         raw = (f.metadata() or {}).get(REFERENCES_META_KEY)
         if raw is None:
@@ -116,6 +146,10 @@ def load_references(source):
         stored = manifest.get("references")
         if not isinstance(stored, dict) or not isinstance(stored.get("groups"), list):
             raise ValueError("Invalid reference-set manifest.")
+        if disabled and stored["groups"]:
+            stored = filter_images(stored, disabled)
+            if not stored["groups"]:
+                return stored
         for group in stored["groups"]:
             for entry in group.get("entries", []):
                 for field in TENSOR_FIELDS:

@@ -114,7 +114,8 @@ function chainRecipe(node, kind = "bundle", ancestors = new Set()) {
   if (type === "Reroute") return chainRecipe(input(node.inputs?.[0]?.name), kind, path);
   if (["BExplainsLoadRefPack", "BExplainsLoadRefPacksReferences"].includes(type)) {
     if (type === "BExplainsLoadRefPack" && !widget("enabled", true)) return { op: "empty" };
-    return { op: "file", kind: type === "BExplainsLoadRefPack" ? "asset" : "bundle", filename: widget("filename", "") };
+    return { op: "file", kind: type === "BExplainsLoadRefPack" ? "asset" : "bundle",
+      filename: widget("filename", ""), disabled_images: widget("disabled_images", "") };
   }
   if (type === "BExplainsAddRefPack") {
     const previous = input("references");
@@ -252,7 +253,7 @@ function showViewer(node, file, prepare = false) {
       const chain = await response.json();
       if (!modal.isConnected) return;
       const query = new URLSearchParams({ token: chain.token, context: "chain" });
-      if (type === "BExplainsAddRefPack" && recipe.pack.op !== "empty") query.set("added", chain.groups);
+      if (chain.added) query.set("added", chain.groups);
       open(query);
       status.remove();
       frame.hidden = false;
@@ -263,11 +264,30 @@ function showViewer(node, file, prepare = false) {
     });
   } else if (["BExplainsSaveRefPack", "BExplainsLoadRefPack", "BExplainsLoadRefPacksReferences"].includes(type) && typeof filename === "string" && filename) {
     title.textContent = `RefPack Viewer · ${filename}`;
-    open(new URLSearchParams({ kind: type === "BExplainsLoadRefPacksReferences" ? "bundle" : "asset", filename }));
+    const query = new URLSearchParams({ kind: type === "BExplainsLoadRefPacksReferences" ? "bundle" : "asset", filename });
+    const selection = node.widgets?.find(w => w.name === "disabled_images");
+    const editable = () => selection && node.widgets.find(w => w.name === "filename")?.value === filename &&
+      !node.inputs?.some(i => ["filename", "disabled_images"].includes(i.name) && i.link != null);
+    if (editable()) {
+      const saved = selection.value && JSON.parse(selection.value);
+      query.set("disabled", saved?.filename === filename ? saved.disabled.join(",") : "");
+    }
+    open(query);
     const edited = event => {
       const data = event.data;
-      if (event.origin !== location.origin || event.source !== frame.contentWindow ||
-          data?.type !== "refpacks-default" || data.filename !== filename ||
+      if (event.origin !== location.origin || event.source !== frame.contentWindow || data?.filename !== filename) return;
+      if (data.type === "refpacks-selection" && editable()) {
+        const old = selection.value;
+        node.graph?.beforeChange?.(node);
+        selection.value = data.disabled.length ? JSON.stringify({filename, disabled: data.disabled}) : "";
+        selection.callback?.(selection.value, app.canvas, node);
+        node.onWidgetChanged?.(selection.name, selection.value, old, selection);
+        node.graph?.afterChange?.(node);
+        node.setDirtyCanvas(true, true);
+        node.graph?.change?.();
+        return;
+      }
+      if (data.type !== "refpacks-default" ||
           savedAsset(node, app) !== filename || !["alias", "role"].includes(data.field)) return;
       suggest(node, app, api, null, { [data.field]: data.value });
     };
@@ -333,6 +353,8 @@ app.registerExtension({
     const created = nodeType.prototype.onNodeCreated;
     nodeType.prototype.onNodeCreated = function() {
       const result = created?.apply(this, arguments);
+      const selection = this.widgets?.find(w => w.name === "disabled_images");
+      if (selection) selection.hidden = true;
       if (this.addTitleButton) {
         const button = this.addTitleButton({ name: "refpacks_viewer", text: "ⓘ", fontSize: 18, xOffset: -4 });
         const draw = button.draw;

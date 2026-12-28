@@ -4,7 +4,7 @@ from pathlib import Path
 import torch
 import folder_paths
 from .core import FORMAT, VERSION, ROLES, add_pack, validate_pack, merge_bundles, set_labels
-from .storage import load_pack, save_pack, load_references, save_references, REFERENCES_SUFFIX
+from .storage import disabled_positions, load_pack, save_pack, load_references, save_references, REFERENCES_SUFFIX
 from .diagnostics import log
 CATEGORY = "BExplains/RefPacks"
 PACK_TYPE = "BEXPLAINS_REFPACK"
@@ -51,30 +51,32 @@ class BExplainsSaveRefPack:
 class BExplainsLoadRefPack:
     @classmethod
     def INPUT_TYPES(cls):
-        return {"required": {"filename": (_files(),), "enabled": ("BOOLEAN", {"default": True})}}
+        return {"required": {"filename": (_files(),), "enabled": ("BOOLEAN", {"default": True})},
+                "optional": {"disabled_images": ("STRING", {"default": ""})}}
     RETURN_TYPES = (PACK_TYPE,)
     RETURN_NAMES = ("refpack",)
     FUNCTION = "load"
     CATEGORY = CATEGORY
 
-    def load(self, filename, enabled):
+    def load(self, filename, enabled, disabled_images=""):
         if not enabled:
             return (None,)
         started = time.perf_counter()
-        result = load_pack(_path(filename))
-        result["source_file"] = filename
+        result = load_pack(_path(filename), disabled_positions(filename, disabled_images))
+        if result is not None:
+            result["source_file"] = filename
         log(f"Loaded {filename}: {time.perf_counter()-started:.3f}s")
         return (result,)
 
     @classmethod
-    def IS_CHANGED(cls, filename, enabled):
+    def IS_CHANGED(cls, filename, enabled, disabled_images=""):
         if not enabled:
             return "disabled"
         p = _path(filename)
         if not p.exists():
             return "missing"
         s = p.stat()
-        return (s.st_mtime_ns, s.st_size)
+        return (s.st_mtime_ns, s.st_size, disabled_images)
 
 
 
@@ -118,23 +120,24 @@ class BExplainsSaveRefPacksReferences:
 class BExplainsLoadRefPacksReferences:
     @classmethod
     def INPUT_TYPES(cls):
-        return {"required": {"filename": (_reference_files(),)}}
+        return {"required": {"filename": (_reference_files(),)},
+                "optional": {"disabled_images": ("STRING", {"default": ""})}}
     RETURN_TYPES = (SET_TYPE,)
     RETURN_NAMES = ("references",)
     FUNCTION = "load"
     CATEGORY = CATEGORY
     DESCRIPTION = "Restore a complete reference set from one saved file. Connect directly to an encoder or inspector; original individual pack files are not needed."
 
-    def load(self, filename):
-        return (load_references(_references_path(filename)),)
+    def load(self, filename, disabled_images=""):
+        return (load_references(_references_path(filename), disabled_positions(filename, disabled_images)),)
 
     @classmethod
-    def IS_CHANGED(cls, filename):
+    def IS_CHANGED(cls, filename, disabled_images=""):
         path = _references_path(filename)
         if not path.exists():
             return "missing"
         stat = path.stat()
-        return (stat.st_mtime_ns, stat.st_size)
+        return (stat.st_mtime_ns, stat.st_size, disabled_images)
 
 
 class BExplainsAddRefPack:

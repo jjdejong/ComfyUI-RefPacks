@@ -27,11 +27,12 @@ def source(request):
 async def chain(request):
     try:
         recipe = await request.json()
-        references = await asyncio.to_thread(chain_reference, recipe, file_path)
+        preview = {}
+        references = await asyncio.to_thread(chain_reference, recipe, file_path, preview=preview)
         if not references or not references.get("groups"):
             raise ValueError("This chain contains no enabled RefPacks.")
         token = remember(references, "Reference chain")
-        return web.json_response({"token": token, "groups": len(references["groups"])}, headers={"Cache-Control": "no-store"})
+        return web.json_response({"token": token, "groups": len(references["groups"]), **preview}, headers={"Cache-Control": "no-store"})
     except (ValueError, TypeError, KeyError, OSError, LookupError) as error:
         raise web.HTTPBadRequest(text=str(error))
 

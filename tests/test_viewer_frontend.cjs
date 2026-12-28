@@ -14,9 +14,10 @@ let preparedNode;
 const cachedOutputs = {};
 const documentListeners = {};
 const viewportListeners = new Set();
+const messageListeners = new Set();
 const window = { innerWidth: 1280, innerHeight: 800,
-  addEventListener(type, fn) { if (type === "resize") viewportListeners.add(fn); },
-  removeEventListener(_, fn) { viewportListeners.delete(fn); },
+  addEventListener(type, fn) { (type === "message" ? messageListeners : viewportListeners).add(fn); },
+  removeEventListener(type, fn) { (type === "message" ? messageListeners : viewportListeners).delete(fn); },
 };
 const document = {
   body: { append(element) { element.isConnected = true; (element.popover ? menus : elements).push(element); } },
@@ -61,10 +62,10 @@ vm.runInNewContext(defaults + '\n' + code, {
       chainRequest = { url, recipe: JSON.parse(options.body) };
       return { status: chainResponseStatus, ok: chainResponseStatus === 200,
         async text() { return `${chainResponseStatus}: Method Not Allowed`; },
-        async json() { return { token: 'chain-result', groups: 2 }; } };
+        async json() { return { token: 'chain-result', groups: 2, added: true }; } };
     },
   },
-  document, window, URLSearchParams, URL,
+  document, window, location: { origin: 'http://localhost' }, URLSearchParams, URL,
   async prepareRefPack(node) {
     preparedNode = node;
     node._refpacksViewer = [{ token: 'prepared', direction: 'Output', kind: 'asset' }];
@@ -185,6 +186,23 @@ window.innerWidth = 1280; window.innerHeight = 800;
 async function testChain() {
   const load1 = new Node();
   const load2 = new Node();
+  const selection = { name: 'disabled_images', value: '' };
+  load1.widgets.push(selection);
+  load1.setDirtyCanvas = () => {};
+  load1.onNodeCreated();
+  assert.equal(selection.hidden, true);
+  load1.onTitleButtonClick({ name: 'refpacks_viewer' });
+  const viewer = elements.at(-1).children[1];
+  viewer.contentWindow = {};
+  const filename = load1.widgets[0].value;
+  const data = { type: 'refpacks-selection', filename, disabled: [2, 4] };
+  const send = source => messageListeners.forEach(fn => fn({ origin: 'http://localhost', source, data }));
+  send({});
+  assert.equal(selection.value, '', 'Ignore another frame');
+  send(viewer.contentWindow);
+  assert.deepEqual(JSON.parse(selection.value), { filename, disabled: [2, 4] });
+  load1.onTitleButtonClick({ name: 'refpacks_viewer' });
+  assert.equal(new URL(elements.at(-1).children[1].src, 'http://localhost').searchParams.get('disabled'), '2,4');
   load2.widgets[0].value = 'outfit.safetensors';
   const add1 = new Node();
   const add2 = new Node();
@@ -209,6 +227,7 @@ async function testChain() {
   assert.equal(chainRequest.recipe.references.role, 'character');
   assert.equal(chainRequest.recipe.pack.filename, 'outfit.safetensors');
   assert.equal(chainRequest.recipe.references.pack.filename, 'folder/a b.safetensors');
+  assert.equal(chainRequest.recipe.references.pack.disabled_images, selection.value);
   assert.equal(frame.src, '/api/refpacks/viewer/index.html?token=chain-result&context=chain&added=2');
   assert.equal(frame.hidden, false);
   for (const status of [404, 405]) {

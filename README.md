@@ -169,6 +169,12 @@ The merger copies metadata containers without duplicating cached tensors or modi
 
 Loading restores the same ordered groups, entry order, roles and subject IDs. You can append more packs after loading without changing the stored file. Saving references does not save the prompt, sampler, model weights or the whole workflow.
 
+### Choose images for a shot
+
+Open the Viewer from **Load RefPack** or **Load RefPack Bundles**. Use the checkbox below each picture to include or exclude it. Click the thumbnail to inspect it. Disabled pictures stay visible and dimmed. The workflow saves the selection for that loader and filename. The source file stays unchanged.
+
+Enabled pictures keep their order and labels. H3 assigns picture numbers after filtering. Open the Viewer on **Add RefPack** to check the resulting chain. If you replace a file under the same name, review the selection because it uses the original entry positions.
+
 ### Label the images of a pack
 
 **BExplains Label RefPack Images** gives each image of a pack a short label, one per line in the pack's image order: for example `front view`, `back view`, `face`, `left hand`, `earrings`. An empty line leaves that image unlabelled. Place the node between an encoder and Save RefPack, or load an existing pack, label it and save it again. Labels are saved with the pack and kept by reference sets and merges. A label is one line of at most 80 characters, without angle brackets.

@@ -83,6 +83,8 @@ async function open(file) {
     const pack = await inspect(file);
     if (generation !== state.generation) return;
     const added = !(file instanceof File) && params.has("added") ? Number(params.get("added")) : null;
+    state.disabled = file.defaults && params.has("disabled")
+      ? new Set(params.get("disabled").split(",").filter(Boolean).map(Number)) : null;
     Object.assign(state, { pack, added, entry: pack.groups.find(group => group.position === added)?.entries[0] ?? pack.entries[0],
       view: pack.entries.length ? "references" : "diagnostics", filter: "all", query: "", group: null });
     byId("welcome").hidden = true;
@@ -239,6 +241,13 @@ function references() {
   left.append(gallery);
   layout.append(left, detail);
   content.append(layout);
+  if (state.disabled && state.pack.entries.some(entry => entry.kind === "image")) {
+    const count = el("p", "caption");
+    count.id = "image-count";
+    count.setAttribute("aria-live", "polite");
+    tools.after(count);
+    updateCount();
+  }
   renderGallery(false);
   renderDetail();
 }
@@ -287,6 +296,34 @@ function matches(entry) {
     entry.record.address, entry.group.subject && "<Subject " + entry.group.subject + ">"]
     .some(value => typeof value === "string" && value.toLowerCase().includes(query));
 }
+function updateCount() {
+  const images = state.pack.entries.filter(entry => entry.kind === "image");
+  const enabled = images.filter(entry => !state.disabled.has(entry.position));
+  byId("image-count").textContent = `${enabled.length} of ${images.length} images enabled · Applies to this loader only`;
+}
+
+function selectableImage(card, entry) {
+  const item = el("div", "selectable-image");
+  const toggle = el("label");
+  const checkbox = el("input");
+  checkbox.type = "checkbox";
+  checkbox.checked = !state.disabled.has(entry.position);
+  checkbox.setAttribute("aria-label", `Enable entry ${entry.position}, ${label(entry)}`);
+  const caption = el("span", "", checkbox.checked ? "Enabled" : "Disabled");
+  checkbox.addEventListener("change", () => {
+    if (checkbox.checked) state.disabled.delete(entry.position);
+    else state.disabled.add(entry.position);
+    caption.textContent = checkbox.checked ? "Enabled" : "Disabled";
+    updateCount();
+    const disabled = [...state.disabled].sort((a, b) => a - b);
+    params.set("disabled", disabled.join(","));
+    parent.postMessage({type: "refpacks-selection", filename: params.get("filename"), disabled}, location.origin);
+  });
+  toggle.append(checkbox, caption);
+  item.append(card, toggle);
+  return item;
+}
+
 function renderGallery(sync) {
   const pack = state.pack;
   observer?.disconnect();
@@ -335,7 +372,7 @@ function renderGallery(sync) {
       info.append(el("span", "", "Entry " + entry.position), entry.slot ? chip(entry.slot) : el("span", "", kind(entry)));
       copy.append(el("strong", "", label(entry)), info);
       card.append(thumb, copy);
-      cards.append(card);
+      cards.append(state.disabled && entry.kind === "image" ? selectableImage(card, entry) : card);
     }
     block.append(cards);
     gallery.append(block);

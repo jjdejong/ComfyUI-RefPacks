@@ -84,6 +84,11 @@ input[type=search] { background: var(--panel); color: inherit; border: 1px solid
 .cards { display: grid; grid-template-columns: repeat(auto-fill,minmax(min(165px,100%),1fr)); gap: 10px; }
 .card { background: var(--panel); color: inherit; text-align: left; border: 1px solid var(--line); padding: 0; min-width: 0; overflow: hidden; }
 .card[aria-pressed="true"] { border-color: var(--mint); box-shadow: inset 0 0 0 1px var(--mint); }
+.selectable-image { display: grid; grid-template-rows: 1fr auto; min-width: 0; }
+.selectable-image label { display: flex; align-items: center; gap: 6px; padding: 6px; cursor: pointer; color: var(--mint); font-size: .875rem; }
+.selectable-image input { accent-color: var(--mint); width: 16px; height: 16px; cursor: pointer; }
+.selectable-image:has(input:not(:checked)) .thumb { opacity: .4; }
+.selectable-image input:not(:checked) + span { color: var(--muted); }
 .card-copy { display: grid; gap: 3px; padding: 9px 11px; overflow-wrap: anywhere; }
 .card-info { display: flex; flex-wrap: wrap; justify-content: space-between; align-items: center; gap: 5px; font-weight: 400; }
 .thumb, .preview { display: grid; place-items: center; background: radial-gradient(#60787750 1px, transparent 1px) 0 0/15px 15px #10191b; text-align: center; }

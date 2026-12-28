@@ -4,6 +4,7 @@ import struct
 from pathlib import Path
 
 from .core import _add_pack_metadata, _merge_bundle_metadata, validate_aliases
+from .storage import disabled_positions, filter_images
 from .viewer import MAX_READ, TensorRange, get_snapshot
 
 
@@ -49,7 +50,7 @@ def read_reference(source):
     return value
 
 
-def chain_reference(recipe, file_path, depth=0, budget=None):
+def chain_reference(recipe, file_path, depth=0, budget=None, *, preview=None):
     if budget is None:
         budget = [256]
     budget[0] -= 1
@@ -66,7 +67,7 @@ def chain_reference(recipe, file_path, depth=0, budget=None):
         value = read_reference(file_path(recipe.get("kind"), recipe.get("filename", "")))
         if recipe.get("kind") == "asset" and value.get("format") == "bexplains.refpack":
             value["source_file"] = recipe["filename"]
-        return value
+        return filter_images(value, disabled_positions(recipe["filename"], recipe.get("disabled_images")))
     if op == "snapshot":
         return read_reference(get_snapshot(recipe.get("token")))
     if op == "add":
@@ -74,6 +75,8 @@ def chain_reference(recipe, file_path, depth=0, budget=None):
         references = child(recipe["references"]) if recipe.get("references") else None
         if pack is not None and "groups" in pack:
             raise ValueError("Add RefPack requires an asset, not a reference set.")
+        if preview is not None:
+            preview["added"] = pack is not None
         return _add_pack_metadata(pack, references, recipe.get("role", "subject"), 0, recipe.get("alias", ""))
     if op == "merge":
         bundles = [child(item) for item in recipe["bundles"]]
