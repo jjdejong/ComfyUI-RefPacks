@@ -29,7 +29,7 @@ RefPacks stores cached image, video and audio reference data together with the m
 
 This is the shared package. Model-specific preparation and prompting belong in separate collections, starting with **[MiniMax H3 RefPacks](https://github.com/BExplains/ComfyUI-MiniMax-H3-RefPacks)**. Installing the H3 collection is optional unless you want to use H3 nodes or workflows.
 
-**Version 1.4.0.** The included Flux 2 and LTXV 0.9.8 adapters are **experimental testing integrations, not officially supported model integrations**. Publishing the shared package does not change their validation status.
+**Version 1.4.3.** The included Flux 2 and LTXV 0.9.8 adapters are **experimental testing integrations, not officially supported model integrations**. Publishing the shared package does not change their validation status.
 
 ## Contents
 
@@ -197,7 +197,6 @@ The asset manifest stores optional `refpacks.default_alias` and `refpacks.defaul
 | --- | --- | --- | --- |
 | BExplains Save RefPack | `BExplainsSaveRefPack` | `refpack`, `filename`, `overwrite` | Original `refpack`, complete `filename` |
 | BExplains Load RefPack | `BExplainsLoadRefPack` | File selection, `enabled` | `refpack`; disabled returns no pack |
-| BExplains Label RefPack Images | `BExplainsLabelRefPack` | `refpack`, `labels` (one per line) | Labelled `refpack` |
 | BExplains Add RefPack | `BExplainsAddRefPack` | `refpack`, `role`, optional previous `references` | Assembled `references` |
 | BExplains Merge RefPack Bundles | `BExplainsMergeRefPackBundles` | Two or more bundles (expanding input slots, up to 64) | Combined `references` |
 | BExplains Save RefPack Bundles | `BExplainsSaveRefPacksReferences` | `references`, `filename`, `overwrite` | Original `references`, complete `filename` |
@@ -211,8 +210,10 @@ The metadata inspector lists names, roles, model targets, source labels, encoder
 
 | Display name / internal ID | Purpose |
 | --- | --- |
-| **Encode Image Refpack** / `BExplainsEncodeImageReferences` | Encode each input batch image separately with the chosen model family's VAE. Inputs: `vae`, `images`, `model_family`, `name`, `width`, `height`. Output: `refpack`. |
-| **Encode Video Refpack** / `BExplainsEncodeVideoReference` | Prepare an LTXV video-prefix guide. Inputs: `vae`, `frames`, `model_family`, `name`, source `fps`, `width`, `height`. Pads the final frame to the adapter's temporal grid. Output: `refpack`. |
+| **Encode Image Refpack** / `BExplainsEncodeImageReferences` | Encode each input batch image separately with the chosen model family's VAE. Inputs: `vae`, optional `images`, `model_family`, `name`, `width`, `height`. Output: `refpack` or no pack when disconnected. |
+| **Encode Video Refpack** / `BExplainsEncodeVideoReference` | Prepare an LTXV video-prefix guide. Inputs: `vae`, optional `frames`, `model_family`, `name`, source `fps`, `width`, `height`. Pads the final frame to the adapter's temporal grid. Output: `refpack` or no pack when disconnected. |
+
+Leave an encoder's media input disconnected to skip that branch of a subgraph. The encoder returns no pack without calling the VAE; a following Add RefPack passes its existing reference chain through unchanged. Connected but invalid or empty media still raises an error.
 
 These shared preparation adapters currently target Flux 2 images and LTXV 0.9.8 image/video guides for testing. Use the separate H3 preparation nodes for H3 assets.
 
@@ -250,16 +251,17 @@ Both VAE inputs are optional. Leave them disconnected for metadata-only inspecti
 | `outfit` | Images | Clothing reference |
 | `location` | Images | Environment or architecture reference |
 | `style` | Images | Visual aesthetic, colors, lighting and rendering style; addressed as `<Style n>` in H3 |
-| `pose` | Images | A body pose to transfer (body arrangement, contacts, balance); addressed as `<Pose n>` in H3 |
-| `keyframe` | Images | Concrete frames of the clip: the first frame, last frame or a keyframe of a shot. Give each image its position with Label RefPack Images (`first`, `last of shot 2`, `keyframe of shot 1: …`); addressed as `<Keyframe n>` in H3 |
-| `reference` | Images or other valid pack entries | General reference material without a prescribed subject definition |
+| `picture` | Images | Generic still images, addressed by their native `<Picture n>` slots in H3 |
+| `reference` | Images, video or audio | General material addressed as `<Reference n>` in H3; expands to the group's actual Picture, Video or Audio slots |
 | `video` | Video | General source-video reference |
 | `motion` | Video | Motion, poses and temporal structure |
 | `audio` | Audio | Audio reference |
 
 Character and Item alias counters are independent, but their native Subject IDs share a stable namespace with generic subjects. Legacy Subject IDs remain reserved. Saved reference sets retain these IDs.
 
-Roles describe the reference set. Their interpretation depends on the receiving integration: **H3 expands Character/Item/Motion aliases; the experimental Flux/LTX receivers do not run the H3 compiler**.
+Roles describe the reference set. Their interpretation depends on the receiving integration: **H3 expands role tags such as Character, Motion and Reference; the experimental Flux/LTX receivers do not run the H3 compiler**.
+
+`<Reference n>` numbers reference groups, not individual media entries. One group with several entries expands to all of its native slots. `<Picture n>` numbers individual image entries across the complete chain, including images in other roles. Use the inspector's final mapping when composing a shot prompt. Raw structured H3 prompts use native slots directly.
 
 ## Prompting and JSON
 
@@ -367,7 +369,7 @@ Individual assets contain cached tensors and metadata such as `target`, `source_
 
 The scene container embeds the complete tensor data plus an ordered JSON manifest, including collection name, group names, roles, IDs, encoder provenance, source labels and entry metadata. No ZIP extraction, external pack links or separate sidecar file is needed. Tensors are saved losslessly on CPU without pickle.
 
-The application version **1.4.0** is separate from the on-disk format versions.
+The application version **1.4.3** is separate from the on-disk format versions.
 
 ### Named references and per-shot selection
 

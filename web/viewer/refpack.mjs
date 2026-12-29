@@ -6,7 +6,7 @@ const floats = ["F16", "BF16", "F32", "F64"];
 const limit = 96 * 1024 ** 2;
 const subjects = new Set(["subject", "character", "item"]);
 const aliases = { subject: "Subject", character: "Character", item: "Item", motion: "Motion", outfit: "Outfit", location: "Location", style: "Style" };
-const validRoles = [...Object.keys(aliases), "reference", "audio", "video"];
+const validRoles = [...Object.keys(aliases), "reference", "audio", "video", "pose", "keyframe", "picture"];
 const targets = ["h3", "h3_image", "h3_video"];
 const waveformKeys = ["waveform_key", "audio_waveform_key"];
 const pointers = ["latent_key", "vision_key", "audio_latent_key", ...waveformKeys];
@@ -40,7 +40,7 @@ function json(source, location) {
 }
 
 const packKeys = {
-  "refpacks.default_role": value => validRoles.includes(value) || ["pose", "keyframe"].includes(value),
+  "refpacks.default_role": value => validRoles.includes(value),
   "refpacks.default_alias": value => /^[^<>\n]{1,64}$/.test(value.trim()),
 };
 

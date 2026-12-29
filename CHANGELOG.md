@@ -1,5 +1,21 @@
 # Changelog
 
+## 1.4.3 — 2026-12-19
+
+- Make the shared image and video encoder media sockets optional. Disconnected inputs return no pack without VAE encoding, so subgraph branches can feed Add RefPack directly.
+
+## 1.4.2 — 2026-12-18
+
+- Add an image-only `picture` role for generic still images addressed by native `<Picture n>` slots. The existing `reference` role remains available for any supported media kind; the H3 companion resolves `<Reference n>` to its actual native slots.
+
+## 1.4.1 — 2026-12-14
+
+- Open RefPack Viewer from Load RefPack or after a successful Save RefPack to set or clear Default Alias and Default Role on a saved pack.
+- Selecting a pack fills its nonempty defaults into directly connected Add RefPack widgets. Empty defaults leave existing values alone. Connected inputs take precedence.
+- Existing packs and workflows require no migration. No new node inputs are required.
+
+Thanks to JJDeJong (@jjdejong) for the original implementation and namespaced metadata in #8.
+
 ## 1.4.0 — 2026-12-10
 
 - Add RefPack Viewer inside ComfyUI, with an icon-only toolbar menu and node launch buttons. Move and resize its dialog, or dismiss it by clicking outside, pressing Escape or choosing Close.
